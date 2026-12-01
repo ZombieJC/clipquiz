@@ -166,11 +166,20 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          id="discord-setup-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white transition"
+        >
+          <span id="discord-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span class="hidden sm:inline">Discord</span>
+          <span class="sm:hidden">💬</span>
+        </button>
         <button
           id="cloud-sync-btn"
           type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white transition"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white transition"
         >
           <span id="cloud-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
           <span id="cloud-btn-label">Cloud Sync</span>
@@ -484,13 +493,22 @@
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 mb-5">
         <div class="flex items-center justify-between gap-2 mb-2">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Room Code (Send to Friends)</span>
-          <button
-            id="copy-room-code-btn"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition"
-          >
-            Copy Room Code
-          </button>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="async-post-discord-btn"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#5865F2] hover:bg-[#4752C4] text-white transition"
+            >
+              💬 Send to Discord
+            </button>
+            <button
+              id="copy-room-code-btn"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+            >
+              Copy Room Code
+            </button>
+          </div>
         </div>
         <div
           id="lobby-room-code"
@@ -537,13 +555,22 @@
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 mb-5">
         <div class="flex items-center justify-between gap-2 mb-2">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Room Code</span>
-          <button
-            id="copy-live-code-btn"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition"
-          >
-            Copy Code
-          </button>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="live-post-discord-btn"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#5865F2] hover:bg-[#4752C4] text-white transition"
+            >
+              💬 Send to Discord
+            </button>
+            <button
+              id="copy-live-code-btn"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+            >
+              Copy Code
+            </button>
+          </div>
         </div>
         <div
           id="live-lobby-code"
@@ -796,13 +823,22 @@
             <span class="text-xs font-bold uppercase tracking-wider text-indigo-300">🌐 Room Scoreboard</span>
             <span id="results-sync-pill" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">● Live</span>
           </div>
-          <button
-            id="copy-result-code-btn"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition"
-          >
-            Copy My Score Code
-          </button>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="results-post-discord-btn"
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#5865F2] hover:bg-[#4752C4] text-white transition"
+            >
+              💬 Post Scores
+            </button>
+            <button
+              id="copy-result-code-btn"
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+            >
+              Copy Score
+            </button>
+          </div>
         </div>
 
         <!-- Ranked Players in This Room -->
@@ -932,6 +968,81 @@
           class="ml-auto px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition"
         >
           Save &amp; Test Connection
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       DISCORD WEBHOOK SETUP MODAL (1-Click Server Invites & Score Posts)
+       ======================================================================= -->
+  <div
+    id="discord-modal"
+    class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">💬</span>
+          <h2 class="text-base font-extrabold text-white">Discord Channel Webhook</h2>
+        </div>
+        <button
+          id="close-discord-modal-btn"
+          type="button"
+          class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+        >
+          Close
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-400 mb-3.5">
+        Post 1-click room invites and final scoreboards straight into your personal Discord server channel.
+      </p>
+
+      <ol class="text-xs text-slate-300 space-y-1.5 bg-slate-950 border border-slate-800 rounded-xl p-3.5 mb-4 list-decimal list-inside">
+        <li>In your Discord server, open <strong>Channel Settings → Integrations → Webhooks</strong>.</li>
+        <li>Click <strong>New Webhook</strong>, name it <strong>ClipQuiz</strong>, and click <strong>Copy Webhook URL</strong>.</li>
+        <li>Paste the URL below and click <strong>Save &amp; Test</strong>.</li>
+      </ol>
+
+      <div class="space-y-3 mb-3">
+        <div>
+          <label for="discord-webhook-input" class="block text-xs font-semibold text-slate-300 mb-1">Discord Webhook URL</label>
+          <input
+            id="discord-webhook-input"
+            type="url"
+            placeholder="https://discord.com/api/webhooks/..."
+            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-mono bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+          />
+        </div>
+        <div>
+          <label for="discord-app-url-input" class="block text-xs font-semibold text-slate-300 mb-1">Published ClipQuiz Link (Optional)</label>
+          <input
+            id="discord-app-url-input"
+            type="url"
+            placeholder="https://your-username.github.io/clipquiz/"
+            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-mono bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+          />
+          <p class="text-[11px] text-slate-500 mt-1">Auto-fills when opened from GitHub Pages or Netlify so friends get a clickable join link.</p>
+        </div>
+      </div>
+
+      <p id="discord-status-msg" class="hidden text-xs rounded-xl px-3 py-2 mb-3 border"></p>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          id="disconnect-discord-btn"
+          type="button"
+          class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-rose-950/70 text-rose-300 border border-slate-700 transition"
+        >
+          Remove
+        </button>
+        <button
+          id="save-discord-btn"
+          type="button"
+          class="ml-auto px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#5865F2] hover:bg-[#4752C4] text-white transition"
+        >
+          Save &amp; Send Test
         </button>
       </div>
     </div>
@@ -1129,6 +1240,8 @@
     const DAILY_DATE_KEY = "clipquiz_daily_date_v1";
     const SAVED_ROOMS_KEY = "clipquiz_rooms_v1";
     const FIREBASE_URL_KEY = "clipquiz_firebase_url_v1";
+    const DISCORD_WEBHOOK_KEY = "clipquiz_discord_webhook_v1";
+    const DISCORD_APP_URL_KEY = "clipquiz_discord_app_url_v1";
     // Optional: Paste your Firebase Realtime Database URL here before publishing
     // so friends connect automatically without opening Cloud Sync settings.
     const DEFAULT_FIREBASE_URL = "https://clipquiz-3293f-default-rtdb.firebaseio.com";
@@ -1331,6 +1444,8 @@
       expandedRoomCode: null,
       confirmClearRooms: false,
       firebaseUrl: "",
+      discordWebhookUrl: "",
+      discordAppUrl: "",
       cloudPollTimerId: null,
       // Live Buzz-In Multiplayer State
       liveRoomCode: "",
@@ -1416,6 +1531,18 @@
     const firebaseStatusMsg = document.getElementById("firebase-status-msg");
     const saveFirebaseBtn = document.getElementById("save-firebase-btn");
     const disconnectFirebaseBtn = document.getElementById("disconnect-firebase-btn");
+    const discordSetupBtn = document.getElementById("discord-setup-btn");
+    const discordDot = document.getElementById("discord-dot");
+    const discordModal = document.getElementById("discord-modal");
+    const closeDiscordModalBtn = document.getElementById("close-discord-modal-btn");
+    const discordWebhookInput = document.getElementById("discord-webhook-input");
+    const discordAppUrlInput = document.getElementById("discord-app-url-input");
+    const discordStatusMsg = document.getElementById("discord-status-msg");
+    const saveDiscordBtn = document.getElementById("save-discord-btn");
+    const disconnectDiscordBtn = document.getElementById("disconnect-discord-btn");
+    const asyncPostDiscordBtn = document.getElementById("async-post-discord-btn");
+    const livePostDiscordBtn = document.getElementById("live-post-discord-btn");
+    const resultsPostDiscordBtn = document.getElementById("results-post-discord-btn");
     const highscoresList = document.getElementById("highscores-list");
     const clearScoresBtn = document.getElementById("clear-scores-btn");
 
@@ -1928,6 +2055,221 @@
       firebaseUrlInput.value = "";
       updateCloudSyncUI();
       showFirebaseStatus("Disconnected — ClipQuiz is back in local browser mode.", false);
+    }
+
+    // =========================================================================
+    // 5C. DISCORD WEBHOOK INTEGRATION & DIRECT JOIN LINKS
+    // =========================================================================
+    function normalizeDiscordWebhook(raw) {
+      const trimmed = String(raw || "").trim();
+      if (!trimmed) return "";
+      if (!/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/i.test(trimmed)) {
+        return null;
+      }
+      return trimmed;
+    }
+
+    function getShareableBaseUrl() {
+      if (state.discordAppUrl) return state.discordAppUrl.replace(/\?.*$/, "");
+      try {
+        if (window.location && /^https:\/\//i.test(window.location.href)) {
+          return window.location.href.split("?")[0].split("#")[0];
+        }
+      } catch (e) {}
+      return "";
+    }
+
+    function loadDiscordConfig() {
+      try {
+        state.discordWebhookUrl = normalizeDiscordWebhook(localStorage.getItem(DISCORD_WEBHOOK_KEY)) || "";
+        state.discordAppUrl = String(localStorage.getItem(DISCORD_APP_URL_KEY) || "").trim();
+      } catch (err) {}
+      updateDiscordUI();
+    }
+
+    function updateDiscordUI() {
+      const connected = Boolean(state.discordWebhookUrl);
+      if (connected) {
+        discordDot.className = "w-2 h-2 rounded-full bg-[#5865F2]";
+        discordSetupBtn.className =
+          "inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold bg-[#5865F2]/20 border border-[#5865F2]/50 text-indigo-200 hover:bg-[#5865F2]/30 transition";
+        disconnectDiscordBtn.classList.remove("hidden");
+      } else {
+        discordDot.className = "w-2 h-2 rounded-full bg-slate-500";
+        discordSetupBtn.className =
+          "inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white transition";
+        disconnectDiscordBtn.classList.add("hidden");
+      }
+    }
+
+    function showDiscordStatus(msg, isError = false) {
+      if (!msg) {
+        discordStatusMsg.classList.add("hidden");
+        return;
+      }
+      discordStatusMsg.textContent = msg;
+      discordStatusMsg.className = isError
+        ? "text-xs rounded-xl px-3 py-2 mb-3 border bg-rose-950/40 border-rose-500/40 text-rose-200"
+        : "text-xs rounded-xl px-3 py-2 mb-3 border bg-emerald-950/40 border-emerald-500/40 text-emerald-200";
+    }
+
+    async function sendDiscordEmbed(embed, buttonEl, defaultLabel) {
+      if (!state.discordWebhookUrl) {
+        discordWebhookInput.value = "";
+        discordAppUrlInput.value = state.discordAppUrl || getShareableBaseUrl();
+        showDiscordStatus("Paste your Discord Webhook URL first to post invites directly to your server.", false);
+        discordModal.classList.remove("hidden");
+        return;
+      }
+
+      if (buttonEl) {
+        buttonEl.disabled = true;
+        buttonEl.textContent = "Sending...";
+      }
+
+      try {
+        const res = await fetch(state.discordWebhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: "ClipQuiz",
+            embeds: [embed]
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (buttonEl) {
+          buttonEl.textContent = "Sent to Discord!";
+          setTimeout(() => {
+            buttonEl.textContent = defaultLabel;
+            buttonEl.disabled = false;
+          }, 2200);
+        }
+      } catch (err) {
+        if (buttonEl) {
+          buttonEl.textContent = "Send Failed";
+          setTimeout(() => {
+            buttonEl.textContent = defaultLabel;
+            buttonEl.disabled = false;
+          }, 2200);
+        }
+      }
+    }
+
+    async function saveAndTestDiscordWebhook() {
+      const normalized = normalizeDiscordWebhook(discordWebhookInput.value);
+      if (normalized === null) {
+        showDiscordStatus("Enter a valid Discord Webhook URL starting with https://discord.com/api/webhooks/...", true);
+        return;
+      }
+      if (!normalized) {
+        showDiscordStatus("Paste your Discord Webhook URL first.", true);
+        return;
+      }
+
+      const appUrl = discordAppUrlInput.value.trim();
+      saveDiscordBtn.disabled = true;
+      saveDiscordBtn.textContent = "Sending test...";
+      showDiscordStatus("Sending test message to Discord...", false);
+
+      try {
+        const res = await fetch(normalized, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: "ClipQuiz",
+            embeds: [{
+              title: "🎵 ClipQuiz Connected!",
+              description: "Room invites and match scoreboards will now post straight to this channel.",
+              color: 5793266
+            }]
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        state.discordWebhookUrl = normalized;
+        state.discordAppUrl = appUrl;
+        try {
+          localStorage.setItem(DISCORD_WEBHOOK_KEY, normalized);
+          if (appUrl) localStorage.setItem(DISCORD_APP_URL_KEY, appUrl);
+          else localStorage.removeItem(DISCORD_APP_URL_KEY);
+        } catch (e) {}
+        updateDiscordUI();
+        showDiscordStatus("Connected! Check your Discord channel for the test message.", false);
+      } catch (err) {
+        showDiscordStatus("Couldn't send test message. Double-check the Webhook URL.", true);
+      } finally {
+        saveDiscordBtn.disabled = false;
+        saveDiscordBtn.textContent = "Save & Send Test";
+      }
+    }
+
+    function disconnectDiscordWebhook() {
+      state.discordWebhookUrl = "";
+      try {
+        localStorage.removeItem(DISCORD_WEBHOOK_KEY);
+      } catch (e) {}
+      discordWebhookInput.value = "";
+      updateDiscordUI();
+      showDiscordStatus("Discord webhook removed.", false);
+    }
+
+    function postRoomInviteToDiscord(isLive, buttonEl, defaultLabel) {
+      const code = isLive ? state.liveRoomCode : state.activeRoomCode;
+      const diff = getActiveDifficulty();
+      const baseUrl = getShareableBaseUrl();
+      const paramKey = isLive ? "live" : "room";
+      const joinUrl = baseUrl ? `${baseUrl}?${paramKey}=${encodeURIComponent(code)}` : "";
+
+      const embed = {
+        title: isLive
+          ? `⚡ ClipQuiz Live Match — ${state.activeTopicLabel}`
+          : `🌐 ClipQuiz Challenge — ${state.activeTopicLabel}`,
+        description: isLive
+          ? `**${getPlayerDisplayName()}** started a synced Live Match! Join before the host starts the 3-second countdown.`
+          : `**${getPlayerDisplayName()}** created a shared room! Play the exact same songs and compare scores.`,
+        color: isLive ? 16098851 : 5793266,
+        fields: [
+          { name: "Room Code", value: `\`${code}\``, inline: true },
+          { name: "Difficulty", value: `${diff.label} (${diff.seconds}s)`, inline: true },
+          { name: "Songs", value: String(state.questions.length), inline: true }
+        ]
+      };
+      if (joinUrl) {
+        embed.fields.push({ name: "Join Now", value: `[Click here to open ClipQuiz](${joinUrl})`, inline: false });
+      }
+      sendDiscordEmbed(embed, buttonEl, defaultLabel);
+    }
+
+    function postResultsToDiscord() {
+      const sorted = [...state.roomScores].sort((a, b) => b.points - a.points);
+      const lines = sorted.map((p, idx) => {
+        const medal = idx === 0 ? "👑" : `#${idx + 1}`;
+        return `${medal} **${p.name}** — **${p.points} pts** (${p.score}/${p.total} correct)`;
+      });
+      const code = state.mode === "live" ? state.liveRoomCode : state.activeRoomCode;
+      const embed = {
+        title: `🏆 ClipQuiz Results — ${state.activeTopicLabel}`,
+        description: lines.length > 0 ? lines.join("\n") : "Match complete!",
+        color: 1096065,
+        footer: { text: code ? `Room Code: ${code}` : "ClipQuiz" }
+      };
+      sendDiscordEmbed(embed, resultsPostDiscordBtn, "💬 Post Scores");
+    }
+
+    function applyUrlJoinParams() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const liveCode = params.get("live");
+        const asyncCode = params.get("room");
+        if (liveCode) {
+          state.mode = "live";
+          joinCodeInput.value = liveCode.trim().toUpperCase();
+          renderMenuSelections();
+        } else if (asyncCode) {
+          state.mode = "multi";
+          joinCodeInput.value = asyncCode.trim().toUpperCase();
+          renderMenuSelections();
+        }
+      } catch (e) {}
     }
 
     function loadSavedRooms() {
@@ -4142,6 +4484,32 @@
       }
     });
 
+    discordSetupBtn.addEventListener("click", () => {
+      discordWebhookInput.value = state.discordWebhookUrl;
+      discordAppUrlInput.value = state.discordAppUrl || getShareableBaseUrl();
+      showDiscordStatus("");
+      discordModal.classList.remove("hidden");
+    });
+
+    closeDiscordModalBtn.addEventListener("click", () => {
+      discordModal.classList.add("hidden");
+    });
+
+    discordModal.addEventListener("click", (e) => {
+      if (e.target === discordModal) discordModal.classList.add("hidden");
+    });
+
+    saveDiscordBtn.addEventListener("click", saveAndTestDiscordWebhook);
+    disconnectDiscordBtn.addEventListener("click", disconnectDiscordWebhook);
+
+    asyncPostDiscordBtn.addEventListener("click", () => {
+      postRoomInviteToDiscord(false, asyncPostDiscordBtn, "💬 Send to Discord");
+    });
+    livePostDiscordBtn.addEventListener("click", () => {
+      postRoomInviteToDiscord(true, livePostDiscordBtn, "💬 Send to Discord");
+    });
+    resultsPostDiscordBtn.addEventListener("click", postResultsToDiscord);
+
     cloudSyncBtn.addEventListener("click", () => {
       firebaseUrlInput.value = state.firebaseUrl;
       showFirebaseStatus("");
@@ -4172,7 +4540,9 @@
       state.playedSongsByTopic = loadPersistedPlayedSongs();
       state.firebaseUrl = loadFirebaseUrl();
       updateCloudSyncUI();
+      loadDiscordConfig();
       renderMenuSelections();
+      applyUrlJoinParams();
       renderPreviousRooms();
       renderHighScores();
       showScreen("menu");
