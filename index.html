@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ClipQuiz — Audio-Only Music Trivia (v1.0)</title>
+  <title>ClipQuiz — Audio-Only Music Trivia (v1.2)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -159,7 +159,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">ClipQuiz</h1>
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">v1.0</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">v1.2</span>
             <span id="daily-playlist-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">📅 Daily Mix</span>
           </div>
           <p class="text-xs sm:text-sm text-slate-400">Audio-only music trivia with live Firebase cloud rooms, daily mixes &amp; shortcuts.</p>
@@ -227,6 +227,21 @@
             class="mode-btn py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition"
           >
             ⚡ Live Match
+          </button>
+        </div>
+
+        <!-- Live Rematch Banner (Shown when host is choosing the next quiz for connected players) -->
+        <div id="live-rematch-banner" class="hidden mb-5 p-3.5 rounded-xl bg-amber-500/15 border border-amber-400/50 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div id="live-rematch-title" class="text-xs sm:text-sm font-bold text-amber-200">⚡ Rematch Room ------ — Pick Next Quiz</div>
+            <div class="text-[11px] text-amber-100/80 mt-0.5">All players are waiting in your room. Choose a new genre, difficulty, or length below.</div>
+          </div>
+          <button
+            id="cancel-rematch-btn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition shrink-0"
+          >
+            Leave Room
           </button>
         </div>
 
@@ -1453,6 +1468,7 @@
       // Live Buzz-In Multiplayer State
       liveRoomCode: "",
       liveIsHost: false,
+      liveRematchPending: false,
       livePollTimerId: null,
       liveLastClipStartedAt: 0,
       liveCountdownTimerId: null,
@@ -1492,6 +1508,9 @@
     const liveLobbyPlayers = document.getElementById("live-lobby-players");
     const liveHostStartBtn = document.getElementById("live-host-start-btn");
     const liveGuestWaitMsg = document.getElementById("live-guest-wait-msg");
+    const liveRematchBanner = document.getElementById("live-rematch-banner");
+    const liveRematchTitle = document.getElementById("live-rematch-title");
+    const cancelRematchBtn = document.getElementById("cancel-rematch-btn");
     const multiModeDesc = document.getElementById("multi-mode-desc");
     const multiHostDivider = document.getElementById("multi-host-divider");
     const liveQuizStrip = document.getElementById("live-quiz-strip");
@@ -2662,8 +2681,19 @@
 
       const topic = getSelectedTopic();
       const diff = getActiveDifficulty();
+      const inRematchSetup = Boolean(isLive && state.liveRematchPending && state.liveRoomCode);
+      liveRematchBanner.classList.toggle("hidden", !inRematchSetup);
+      if (inRematchSetup) {
+        const playerCount = state.liveRoomData && state.liveRoomData.players
+          ? Object.keys(state.liveRoomData.players).length
+          : 1;
+        liveRematchTitle.textContent = `⚡ Rematch Room ${state.liveRoomCode} (${playerCount} player${playerCount === 1 ? "" : "s"} waiting)`;
+      }
+
       if (!state.isLoadingRound) {
-        if (isLive) {
+        if (inRematchSetup) {
+          startQuizBtn.textContent = `Launch ${state.roundLength}-Song Rematch in ${state.liveRoomCode} ▶`;
+        } else if (isLive) {
           startQuizBtn.textContent = `Create ${state.roundLength}-Song Live Match ▶`;
         } else if (isMulti) {
           startQuizBtn.textContent = `Create ${state.roundLength}-Song Remote Room ▶`;
@@ -3181,15 +3211,39 @@
       } catch (err) {}
     }
 
-    async function hostLiveMatch(questions) {
+    async function hostLiveMatch(questions, reuseCurrentRoom = false) {
       if (!state.firebaseUrl) {
         showMenuError("Connect Firebase Cloud Sync in the header to host a Live Match.");
         return;
       }
 
-      const code = generateSeedToken(6);
+      const canReuse = Boolean(reuseCurrentRoom && state.liveRoomCode && state.liveIsHost);
+      const code = canReuse ? state.liveRoomCode : generateSeedToken(6);
       const hostName = getPlayerDisplayName();
       const playerKey = getLivePlayerKey();
+
+      // Carry over all players from the finished Live Match with fresh 0 scores
+      const playersMap = {};
+      if (canReuse && state.liveRoomData && state.liveRoomData.players) {
+        Object.entries(state.liveRoomData.players).forEach(([k, p]) => {
+          if (p && p.name) {
+            playersMap[k] = {
+              name: p.name,
+              points: 0,
+              correct: 0,
+              joinedAt: p.joinedAt || Date.now()
+            };
+          }
+        });
+      }
+      if (!playersMap[playerKey]) {
+        playersMap[playerKey] = {
+          name: hostName,
+          points: 0,
+          correct: 0,
+          joinedAt: Date.now()
+        };
+      }
 
       const roomPayload = {
         code,
@@ -3207,14 +3261,7 @@
           youtubeUrl: q.youtubeUrl || "https://www.youtube.com",
           choices: q.choices
         })),
-        players: {
-          [playerKey]: {
-            name: hostName,
-            points: 0,
-            correct: 0,
-            joinedAt: Date.now()
-          }
-        },
+        players: playersMap,
         createdAt: Date.now()
       };
 
@@ -3233,6 +3280,7 @@
       state.mode = "live";
       state.liveRoomCode = code;
       state.liveIsHost = true;
+      state.liveRematchPending = false;
       state.liveLastClipStartedAt = 0;
       state.liveRoomData = roomPayload;
       state.questions = questions;
@@ -3449,7 +3497,42 @@
       renderLivePlayers(room.players || {}, room.wrongGuesses || {});
 
       if (room.status === "lobby") {
-        if (state.screen !== "live-lobby") showScreen("live-lobby");
+        // Keep the host on the menu while they are choosing the next rematch quiz
+        if (state.liveIsHost && state.liveRematchPending && state.screen === "menu") {
+          renderMenuSelections();
+          return;
+        }
+
+        if (Array.isArray(room.questions) && room.questions.length > 0) {
+          state.questions = room.questions;
+          state.roundLength = room.questions.length;
+        }
+        if (room.topic) state.activeTopicLabel = room.topic;
+        if (DIFFICULTY_SETTINGS[room.difficulty]) state.difficulty = room.difficulty;
+
+        const isHostPicking = room.topic === "Host is picking next quiz...";
+        if (isHostPicking && !state.liveIsHost) {
+          liveGuestWaitMsg.textContent = `⏳ ${room.host || "Host"} is picking the next genre, difficulty & length...`;
+        } else {
+          liveGuestWaitMsg.textContent = "⏳ Waiting for the host to start the live match...";
+        }
+
+        if (state.screen !== "live-lobby") {
+          clearLiveCountdownTimers();
+          stopClip();
+          state.score = 0;
+          state.points = 0;
+          state.streak = 0;
+          state.bestStreak = 0;
+          state.roundHistory = [];
+          state.liveLastClipStartedAt = 0;
+          enterLiveLobby(room);
+        } else {
+          const diff = getActiveDifficulty();
+          liveLobbyMeta.textContent = isHostPicking
+            ? `Rematch Room ${state.liveRoomCode} · Host is selecting the next quiz...`
+            : `${state.activeTopicLabel} · ${diff.label} (${diff.seconds}s) · ${state.questions.length} songs · Host: ${room.host}`;
+        }
         return;
       }
 
@@ -3643,7 +3726,8 @@
       multiResultsPanel.classList.remove("hidden");
       state.roomScores = playersList;
       renderRoomScoreboard();
-      replayGenreBtn.textContent = "Host New Live Match";
+      replayGenreBtn.textContent = "Host New Live Match (Keep Players)";
+      replayGenreBtn.classList.toggle("hidden", !state.liveIsHost);
 
       resultsTracklist.innerHTML = "";
       state.questions.forEach((q) => {
@@ -3700,7 +3784,7 @@
       }, 1850);
     }
 
-    async function startRound() {
+    async function startRound(reuseLiveRoom = false) {
       if (state.isLoadingRound) return;
       stopClip();
       showMenuError("");
@@ -3762,7 +3846,7 @@
       }
 
       if (state.mode === "live") {
-        await hostLiveMatch(generatedQuestions);
+        await hostLiveMatch(generatedQuestions, reuseLiveRoom);
         return;
       }
 
@@ -4279,9 +4363,11 @@
         friendScoreError.classList.add("hidden");
         friendScoreInput.value = "";
         renderRoomScoreboard();
+        replayGenreBtn.classList.remove("hidden");
         replayGenreBtn.textContent = "Host New Room (Same Genre)";
       } else {
         multiResultsPanel.classList.add("hidden");
+        replayGenreBtn.classList.remove("hidden");
         replayGenreBtn.textContent = "New Round (Same Genre)";
       }
 
@@ -4317,6 +4403,7 @@
       stopLivePolling();
       state.liveRoomCode = "";
       state.liveIsHost = false;
+      state.liveRematchPending = false;
       state.confirmClearScores = false;
       state.confirmClearRooms = false;
       showMenuError("");
@@ -4386,7 +4473,7 @@
       });
     });
 
-    startQuizBtn.addEventListener("click", startRound);
+    startQuizBtn.addEventListener("click", () => startRound(Boolean(state.mode === "live" && state.liveRematchPending)));
 
     lobbyBackBtn.addEventListener("click", returnToMenu);
     liveLobbyBackBtn.addEventListener("click", returnToMenu);
@@ -4461,7 +4548,35 @@
       state.audioEl.volume = state.volume / 100;
     });
 
-    replayGenreBtn.addEventListener("click", startRound);
+    async function openLiveRematchSetup() {
+      stopClip();
+      state.mode = "live";
+      state.liveRematchPending = true;
+
+      // Pull all connected guests out of the Results screen into the Lobby while host picks the next quiz
+      if (state.liveRoomCode && state.liveIsHost) {
+        await livePatchRoom(state.liveRoomCode, {
+          status: "lobby",
+          topic: "Host is picking next quiz...",
+          currentIndex: 0,
+          clipStartedAt: 0,
+          wrongGuesses: null
+        });
+      }
+
+      renderMenuSelections();
+      showScreen("menu");
+    }
+
+    cancelRematchBtn.addEventListener("click", returnToMenu);
+
+    replayGenreBtn.addEventListener("click", () => {
+      if (state.mode === "live" && state.liveIsHost && state.liveRoomCode) {
+        openLiveRematchSetup();
+      } else {
+        startRound(false);
+      }
+    });
 
     muteBtn.addEventListener("click", () => {
       state.sfxMuted = !state.sfxMuted;
