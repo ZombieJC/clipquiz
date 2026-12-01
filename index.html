@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ClipQuiz — Audio-Only Music Trivia (v1.2)</title>
+  <title>ClipQuiz — Audio-Only Music Trivia (v1.3)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -159,7 +159,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">ClipQuiz</h1>
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">v1.2</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">v1.3</span>
             <span id="daily-playlist-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">📅 Daily Mix</span>
           </div>
           <p class="text-xs sm:text-sm text-slate-400">Audio-only music trivia with live Firebase cloud rooms, daily mixes &amp; shortcuts.</p>
@@ -2643,7 +2643,7 @@
           : "mode-btn py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white";
       });
 
-      multiSetupPanel.classList.toggle("hidden", !isMulti && !isLive);
+      multiSetupPanel.classList.toggle("hidden", (!isMulti && !isLive) || Boolean(isLive && state.liveRematchPending && state.liveRoomCode));
       if (isLive) {
         multiModeDesc.innerHTML =
           'Host a <strong>Live Match</strong> room with a synced 3-second countdown—<strong>everyone guesses each song and faster answers earn more points!</strong>';
@@ -3222,10 +3222,21 @@
       const hostName = getPlayerDisplayName();
       const playerKey = getLivePlayerKey();
 
-      // Carry over all players from the finished Live Match with fresh 0 scores
+      // Carry over all players from Firebase (latest roster) with fresh 0 scores
       const playersMap = {};
-      if (canReuse && state.liveRoomData && state.liveRoomData.players) {
-        Object.entries(state.liveRoomData.players).forEach(([k, p]) => {
+      if (canReuse) {
+        let latestPlayers = (state.liveRoomData && state.liveRoomData.players) || {};
+        try {
+          const pRes = await fetch(`${state.firebaseUrl}/clipquiz_live/${toFirebaseKey(code)}/players.json`);
+          if (pRes.ok) {
+            const fetchedPlayers = await pRes.json();
+            if (fetchedPlayers && typeof fetchedPlayers === "object") {
+              latestPlayers = fetchedPlayers;
+            }
+          }
+        } catch (e) {}
+
+        Object.entries(latestPlayers).forEach(([k, p]) => {
           if (p && p.name) {
             playersMap[k] = {
               name: p.name,
@@ -3498,7 +3509,8 @@
 
       if (room.status === "lobby") {
         // Keep the host on the menu while they are choosing the next rematch quiz
-        if (state.liveIsHost && state.liveRematchPending && state.screen === "menu") {
+        if (state.liveIsHost && state.liveRematchPending) {
+          if (state.screen !== "menu") showScreen("menu");
           renderMenuSelections();
           return;
         }
@@ -4456,7 +4468,7 @@
     });
 
     customTopicInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") startRound();
+      if (e.key === "Enter") startRound(Boolean(state.mode === "live" && state.liveRematchPending));
     });
 
     difficultyButtons.forEach((btn) => {
@@ -4549,9 +4561,12 @@
     });
 
     async function openLiveRematchSetup() {
+      clearLiveCountdownTimers();
       stopClip();
       state.mode = "live";
       state.liveRematchPending = true;
+      showScreen("menu");
+      renderMenuSelections();
 
       // Pull all connected guests out of the Results screen into the Lobby while host picks the next quiz
       if (state.liveRoomCode && state.liveIsHost) {
@@ -4563,9 +4578,6 @@
           wrongGuesses: null
         });
       }
-
-      renderMenuSelections();
-      showScreen("menu");
     }
 
     cancelRematchBtn.addEventListener("click", returnToMenu);
