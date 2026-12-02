@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ClipQuiz — Audio-Only Music Trivia (v1.3)</title>
+  <title>ClipQuiz — Audio-Only Music Trivia (v1.4)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -159,7 +159,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">ClipQuiz</h1>
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">v1.3</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">v1.4</span>
             <span id="daily-playlist-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">📅 Daily Mix</span>
           </div>
           <p class="text-xs sm:text-sm text-slate-400">Audio-only music trivia with live Firebase cloud rooms, daily mixes &amp; shortcuts.</p>
@@ -359,7 +359,7 @@
                 class="diff-btn p-3 rounded-xl border transition text-center"
               >
                 <div class="text-xs sm:text-sm font-bold text-white">Easy</div>
-                <div class="text-[11px] text-slate-300 mt-0.5">15s</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">17s</div>
                 <div class="text-[11px] text-emerald-400 font-semibold mt-0.5">100 pts</div>
               </button>
               <button
@@ -368,7 +368,7 @@
                 class="diff-btn p-3 rounded-xl border transition text-center"
               >
                 <div class="text-xs sm:text-sm font-bold text-white">Med</div>
-                <div class="text-[11px] text-slate-300 mt-0.5">10s</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">12s</div>
                 <div class="text-[11px] text-amber-300 font-semibold mt-0.5">150 pts</div>
               </button>
               <button
@@ -377,7 +377,7 @@
                 class="diff-btn p-3 rounded-xl border transition text-center"
               >
                 <div class="text-xs sm:text-sm font-bold text-white">Hard</div>
-                <div class="text-[11px] text-slate-300 mt-0.5">5s</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">7s</div>
                 <div class="text-[11px] text-rose-400 font-semibold mt-0.5">200 pts</div>
               </button>
             </div>
@@ -762,8 +762,11 @@
       <!-- Multiple Choice Answers -->
       <div class="mb-4">
         <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Which track is this?</div>
-        <div id="choices-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <!-- Populated by JavaScript -->
+        <div id="choices-wait-box" class="rounded-xl bg-slate-950 border border-slate-800/90 px-4 py-6 text-center">
+          <p id="choices-wait-text" class="text-sm font-semibold text-slate-300">🎧 Press Play to listen — choices appear after 2 seconds</p>
+        </div>
+        <div id="choices-container" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <!-- Populated by JavaScript (revealed 2s after audio starts) -->
         </div>
       </div>
 
@@ -1246,13 +1249,14 @@
     ];
 
     const DIFFICULTY_SETTINGS = {
-      easy:   { label: "Easy",   seconds: 15, basePoints: 100 },
-      medium: { label: "Medium", seconds: 10, basePoints: 150 },
-      hard:   { label: "Hard",   seconds: 5,  basePoints: 200 }
+      easy:   { label: "Easy",   seconds: 17, basePoints: 100 },
+      medium: { label: "Medium", seconds: 12, basePoints: 150 },
+      hard:   { label: "Hard",   seconds: 7,  basePoints: 200 }
     };
 
     const STREAK_BONUS_STEP = 50;
     const MAX_SPEED_BONUS = 50;
+    const ANSWER_REVEAL_DELAY = 2; // Seconds of audio before choices appear
     const HIGHSCORES_KEY = "clipquiz_highscores_v1";
     const PLAYED_HISTORY_KEY = "clipquiz_played_v1";
     const DAILY_DATE_KEY = "clipquiz_daily_date_v1";
@@ -1443,6 +1447,7 @@
       speedElapsed: 0,
       clipDuration: 15,
       hasPlayedCurrentClip: false,
+      choicesRevealed: false,
       volume: 85,
       sfxMuted: false,
       audioCtx: null,
@@ -1590,6 +1595,8 @@
     const volumeSlider = document.getElementById("volume-slider");
     const volumeValue = document.getElementById("volume-value");
 
+    const choicesWaitBox = document.getElementById("choices-wait-box");
+    const choicesWaitText = document.getElementById("choices-wait-text");
     const choicesContainer = document.getElementById("choices-container");
     const feedbackBox = document.getElementById("feedback-box");
     const feedbackTitle = document.getElementById("feedback-title");
@@ -4031,15 +4038,28 @@
 
     function calculateSpeedBonus() {
       if (!state.hasPlayedCurrentClip || state.clipDuration <= 0) return 0;
-      const remainingRatio = Math.max(0, (state.clipDuration - state.speedElapsed) / state.clipDuration);
+      const answerWindow = Math.max(1, state.clipDuration - ANSWER_REVEAL_DELAY);
+      const elapsedAfterReveal = Math.max(0, state.speedElapsed - ANSWER_REVEAL_DELAY);
+      const remainingRatio = Math.max(0, (answerWindow - elapsedAfterReveal) / answerWindow);
       return Math.round(remainingRatio * MAX_SPEED_BONUS);
+    }
+
+    function revealChoices() {
+      if (state.choicesRevealed) return;
+      state.choicesRevealed = true;
+      choicesWaitBox.classList.add("hidden");
+      choicesContainer.classList.remove("hidden");
     }
 
     function loadQuestion() {
       stopClip();
       state.answered = false;
       state.hasPlayedCurrentClip = false;
+      state.choicesRevealed = false;
       state.speedElapsed = 0;
+      choicesContainer.classList.add("hidden");
+      choicesWaitBox.classList.remove("hidden");
+      choicesWaitText.textContent = "🎧 Press Play to listen — choices appear after 2 seconds";
 
       const song = state.questions[state.currentIndex];
       const total = state.questions.length;
@@ -4098,6 +4118,14 @@
         state.clipElapsed = Math.min(state.clipDuration, state.audioEl.currentTime || (state.clipElapsed + deltaSec));
         if (!state.answered) {
           state.speedElapsed = Math.min(state.clipDuration, state.speedElapsed + deltaSec);
+          if (!state.choicesRevealed) {
+            const leftToReveal = Math.max(0, ANSWER_REVEAL_DELAY - state.speedElapsed);
+            if (leftToReveal <= 0) {
+              revealChoices();
+            } else {
+              choicesWaitText.textContent = `🎧 Listen closely — choices appearing in ${leftToReveal.toFixed(1)}s...`;
+            }
+          }
         }
 
         updateTimerUI();
@@ -4625,7 +4653,7 @@
         return;
       }
 
-      if (!state.answered && ["1", "2", "3", "4"].includes(e.key)) {
+      if (!state.answered && state.choicesRevealed && ["1", "2", "3", "4"].includes(e.key)) {
         const index = Number(e.key) - 1;
         const buttons = choicesContainer.querySelectorAll(".choice-btn");
         if (buttons[index] && !buttons[index].disabled) {
