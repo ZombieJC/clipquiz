@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ClipQuiz — Audio-Only Music Trivia (v1.4)</title>
+  <title>ClipQuiz — Audio-Only Music Trivia (v1.8)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -159,7 +159,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">ClipQuiz</h1>
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">v1.4</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">v1.8</span>
             <span id="daily-playlist-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">📅 Daily Mix</span>
           </div>
           <p class="text-xs sm:text-sm text-slate-400">Audio-only music trivia with live Firebase cloud rooms, daily mixes &amp; shortcuts.</p>
@@ -334,16 +334,27 @@
             </button>
           </div>
 
-          <!-- Custom Genre / Artist Input -->
-          <div class="relative">
+          <!-- Custom Genre / Artist Input + "...and Similar Bands" Option -->
+          <div class="space-y-2">
             <label for="custom-topic-input" class="sr-only">Custom genre or artist</label>
             <input
               id="custom-topic-input"
               type="text"
               maxlength="60"
-              placeholder="Or type any genre or artist (e.g. 90s Rap, 80s Synth, Daft Punk)..."
+              placeholder="Or type any genre or band (e.g. 90s Rap, Linkin Park, Metallica)..."
               class="w-full px-4 py-3 rounded-xl text-sm bg-slate-950 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/30 transition"
             />
+            <label
+              for="similar-bands-checkbox"
+              class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none pl-1"
+            >
+              <input
+                id="similar-bands-checkbox"
+                type="checkbox"
+                class="w-4 h-4 rounded border-slate-700 bg-slate-950 accent-indigo-500 cursor-pointer"
+              />
+              <span><strong>...and Similar Bands</strong> <span class="text-slate-500">(mix in related artists from the same genre)</span></span>
+            </label>
           </div>
         </div>
 
@@ -1080,7 +1091,22 @@
       vgm:  { label: "Game Music",   searchTerm: "video game ost" }
     };
 
+    const SWANCORE_BANDS = [
+      "Dance Gavin Dance", "Hail The Sun", "Eidola", "The Fall of Troy",
+      "A Lot Like Birds", "Sianvar", "Stolas", "Secret Band",
+      "Royal Coda", "Wolf & Bear", "Dwellings", "I Met a Yeti",
+      "Makari", "Galleons", "Coletta", "Gold Necklace",
+      "Pulses.", "Space Weather", "Anemoria", "Resilia",
+      "With Sails Ahead", "Closure in Moscow", "Thank You Scientist",
+      "Tides of Man", "Emarosa", "Nova Charisma"
+    ];
+
     const GENRE_RULES = [
+      {
+        match: /\bswan\s*core\b/i,
+        allowedGenre: /rock|alternative|punk|metal|hard rock|indie|post-hardcore|progressive|emo/i,
+        seedArtists: SWANCORE_BANDS
+      },
       {
         match: /\b(emo|pop[\s-]?punk)\b/i,
         allowedGenre: /alternative|rock|punk|emo|indie|metal|hard rock/i,
@@ -1431,6 +1457,7 @@
       playerName: "",
       genre: "rock",
       customTopic: "",
+      includeSimilarBands: false,
       activeTopicLabel: "Classic Rock",
       difficulty: "easy",
       roundLength: 5,
@@ -1535,6 +1562,7 @@
     const difficultyButtons = document.querySelectorAll(".diff-btn");
     const lengthButtons = document.querySelectorAll(".len-btn");
     const customTopicInput = document.getElementById("custom-topic-input");
+    const similarBandsCheckbox = document.getElementById("similar-bands-checkbox");
     const menuError = document.getElementById("menu-error");
     const startQuizBtn = document.getElementById("start-quiz-btn");
     const menuSelectionSummary = document.getElementById("menu-selection-summary");
@@ -2624,10 +2652,21 @@
     function getSelectedTopic() {
       const custom = state.customTopic.trim();
       if (custom.length > 0) {
-        return { label: custom, searchTerm: custom, isCustom: true };
+        const label = state.includeSimilarBands ? `${custom} & Similar` : custom;
+        return {
+          label,
+          searchTerm: custom,
+          isCustom: true,
+          includeSimilar: state.includeSimilarBands
+        };
       }
       const preset = PRESET_GENRES[state.genre] || PRESET_GENRES.rock;
-      return { label: preset.label, searchTerm: preset.searchTerm, isCustom: false };
+      return {
+        label: preset.label,
+        searchTerm: preset.searchTerm,
+        isCustom: false,
+        includeSimilar: false
+      };
     }
 
     function getPlayerDisplayName() {
@@ -2866,7 +2905,213 @@
       return Number.isFinite(year) ? year : null;
     }
 
-    async function buildDynamicRound(searchTerm, targetLength, seedToken = null) {
+    // Tightly grouped micro-scene clusters so "...and Similar Bands" picks closely related
+    // artists rather than overly broad genres. Any unlisted band falls back to its exact
+    // detected iTunes genre within a tight +/-6 year era window.
+    const SIMILAR_BAND_GROUPS = [
+      // Swancore / Post-Hardcore / Math-Rock
+      SWANCORE_BANDS,
+      // Nu-Metal & 2000s Post-Grunge / Hard Rock
+      ["Linkin Park", "Breaking Benjamin", "Three Days Grace", "Disturbed", "Papa Roach", "Korn", "System of a Down", "Deftones", "Chevelle", "Seether", "Shinedown", "Evanescence", "Staind", "Slipknot", "Godsmack", "Avenged Sevenfold"],
+      // Classic Thrash & Heavy Metal
+      ["Metallica", "Megadeth", "Slayer", "Anthrax", "Iron Maiden", "Judas Priest", "Black Sabbath", "Pantera", "Ozzy Osbourne", "Motorhead", "Dio", "Testament"],
+      // Prog Metal & Alt Metal
+      ["Tool", "A Perfect Circle", "Deftones", "System of a Down", "Mastodon", "Gojira", "Opeth", "Porcupine Tree", "Chevelle", "Alice in Chains", "Soundgarden"],
+      // 2000s Emo & Post-Hardcore
+      ["My Chemical Romance", "Fall Out Boy", "Paramore", "Panic! At The Disco", "Taking Back Sunday", "Jimmy Eat World", "The Used", "Dashboard Confessional", "Yellowcard", "All Time Low", "Brand New", "Senses Fail", "Hawthorne Heights", "Silverstein", "Mayday Parade", "Pierce the Veil"],
+      // Pop-Punk & Skate Punk
+      ["Blink-182", "Green Day", "Sum 41", "The Offspring", "Good Charlotte", "Simple Plan", "New Found Glory", "Bowling for Soup", "Rise Against", "Bad Religion", "NOFX", "Alkaline Trio", "Weezer"],
+      // 90s Grunge & Seattle Alt-Rock
+      ["Nirvana", "Pearl Jam", "Soundgarden", "Alice in Chains", "Stone Temple Pilots", "Smashing Pumpkins", "Foo Fighters", "Silverchair", "Bush", "Audioslave", "Temple of the Dog"],
+      // 90s Alt / Funk / Ska Rock
+      ["Red Hot Chili Peppers", "Sublime", "Incubus", "311", "Rage Against the Machine", "No Doubt", "Jane's Addiction", "Faith No More", "Primus", "Cake", "Beck"],
+      // 2000s Indie & Garage Rock Revival
+      ["The Killers", "Arctic Monkeys", "The Strokes", "Franz Ferdinand", "Interpol", "Vampire Weekend", "Cage the Elephant", "Foster the People", "Two Door Cinema Club", "MGMT", "Phoenix", "Modest Mouse", "Yeah Yeah Yeahs", "The White Stripes"],
+      // Britpop & Art Alt-Rock
+      ["Radiohead", "Muse", "Coldplay", "Oasis", "Blur", "The Verve", "Pulp", "Gorillaz", "Arcade Fire", "Tame Impala", "Pixies", "Keane"],
+      // 70s Classic Rock & Arena Rock
+      ["Queen", "Led Zeppelin", "Pink Floyd", "The Who", "Fleetwood Mac", "The Rolling Stones", "Eagles", "Lynyrd Skynyrd", "Creedence Clearwater Revival", "Tom Petty", "Bruce Springsteen", "Deep Purple", "Supertramp", "Electric Light Orchestra"],
+      // 80s Arena Rock & Hard Rock
+      ["Journey", "Boston", "Foreigner", "Styx", "Kansas", "REO Speedwagon", "Def Leppard", "Bon Jovi", "Van Halen", "Guns N' Roses", "AC/DC", "Aerosmith", "Scorpions", "Whitesnake"],
+      // 80s New Wave & Synth-Pop
+      ["a-ha", "Depeche Mode", "Tears for Fears", "Duran Duran", "New Order", "The Cure", "The Smiths", "Talking Heads", "Eurythmics", "Pet Shop Boys", "Simple Minds", "Oingo Boingo"],
+      // Electronic / French House / EDM
+      ["Daft Punk", "Justice", "Deadmau5", "Calvin Harris", "Avicii", "Disclosure", "Skrillex", "Zedd", "Madeon", "Porter Robinson", "The Chemical Brothers", "M83", "Rufus Du Sol", "ODESZA"],
+      // 90s Golden-Era Hip-Hop
+      ["2Pac", "The Notorious B.I.G.", "Nas", "Wu-Tang Clan", "Dr. Dre", "Snoop Dogg", "OutKast", "A Tribe Called Quest", "Ice Cube", "Mobb Deep", "Busta Rhymes", "Fugees", "Cypress Hill", "Public Enemy"],
+      // 2000s Hip-Hop
+      ["Eminem", "50 Cent", "Kanye West", "Jay-Z", "Lil Wayne", "OutKast", "Missy Elliott", "Nelly", "Ludacris", "T.I.", "Akon", "DMX"],
+      // Modern Hip-Hop
+      ["Kendrick Lamar", "J. Cole", "Drake", "Travis Scott", "Tyler, The Creator", "A$AP Rocky", "Kid Cudi", "Childish Gambino", "Future", "Metro Boomin", "21 Savage", "Big Sean"],
+      // Modern Pop
+      ["Taylor Swift", "Olivia Rodrigo", "Dua Lipa", "Billie Eilish", "Ariana Grande", "Katy Perry", "Lady Gaga", "Sabrina Carpenter", "Lorde", "Carly Rae Jepsen", "The Weeknd", "Harry Styles", "Bruno Mars"],
+      // 90s / 2000s Country
+      ["Garth Brooks", "Shania Twain", "Alan Jackson", "George Strait", "Tim McGraw", "Reba McEntire", "Brooks & Dunn", "Faith Hill", "Toby Keith", "Kenny Chesney", "Brad Paisley", "Carrie Underwood"],
+      // Modern Country & Americana
+      ["Chris Stapleton", "Luke Combs", "Morgan Wallen", "Zach Bryan", "Tyler Childers", "Eric Church", "Jason Isbell", "Sturgill Simpson", "Cody Johnson", "Lainey Wilson"]
+    ];
+
+    function findRelatedArtists(bandQuery) {
+      const targetNorm = normalizeArtist(bandQuery);
+      const relatedSet = new Set();
+
+      // Merge any micro-scene cluster that contains the band
+      for (const group of SIMILAR_BAND_GROUPS) {
+        if (group.some((name) => normalizeArtist(name) === targetNorm || normalizeArtist(name).startsWith(targetNorm))) {
+          group.forEach((name) => {
+            if (normalizeArtist(name) !== targetNorm) relatedSet.add(name);
+          });
+        }
+      }
+
+      if (relatedSet.size > 0) {
+        return Array.from(relatedSet);
+      }
+
+      // Secondary check: GENRE_RULES & DECADE_GENRE_SEEDS rosters
+      for (const rule of GENRE_RULES) {
+        if (rule.seedArtists && rule.seedArtists.some((name) => normalizeArtist(name) === targetNorm)) {
+          return rule.seedArtists.filter((name) => normalizeArtist(name) !== targetNorm);
+        }
+      }
+      for (const ds of DECADE_GENRE_SEEDS) {
+        if (ds.artists && ds.artists.some((name) => normalizeArtist(name) === targetNorm)) {
+          return ds.artists.filter((name) => normalizeArtist(name) !== targetNorm);
+        }
+      }
+      return [];
+    }
+
+    // Keyless Deezer Public JSONP helper for real music-graph Similar Artists
+    function fetchDeezerJSONP(url) {
+      return new Promise((resolve, reject) => {
+        const cbName = "dz_cb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        const script = document.createElement("script");
+        const timeout = setTimeout(() => {
+          cleanup();
+          reject(new Error("Deezer request timed out"));
+        }, 5000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          cleanup();
+          reject(new Error("Deezer JSONP failed"));
+        };
+
+        const sep = url.includes("?") ? "&" : "?";
+        script.src = `${url}${sep}output=jsonp&callback=${cbName}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function fetchDeezerRelatedArtists(bandQuery) {
+      try {
+        const searchData = await fetchDeezerJSONP(
+          `https://api.deezer.com/search/artist?q=${encodeURIComponent(bandQuery)}&limit=5`
+        );
+        const candidates = (searchData && Array.isArray(searchData.data)) ? searchData.data : [];
+        if (candidates.length === 0) return [];
+
+        const targetNorm = normalizeArtist(bandQuery);
+        const exact = candidates.find(
+          (a) => a && a.name && (normalizeArtist(a.name) === targetNorm || normalizeArtist(a.name).startsWith(targetNorm))
+        ) || candidates[0];
+
+        if (!exact || !exact.id) return [];
+
+        const relData = await fetchDeezerJSONP(
+          `https://api.deezer.com/artist/${exact.id}/related?limit=16`
+        );
+        const related = (relData && Array.isArray(relData.data)) ? relData.data : [];
+        return related
+          .map((a) => (a && a.name ? String(a.name).trim() : ""))
+          .filter((name) => name && normalizeArtist(name) !== targetNorm);
+      } catch (err) {
+        return [];
+      }
+    }
+
+    async function fetchSimilarBandTracks(bandQuery, exactArtistTracks, rng, targetLength) {
+      const genreCounts = {};
+      const years = [];
+      exactArtistTracks.forEach((t) => {
+        const g = String(t.primaryGenreName || "").trim();
+        if (g) genreCounts[g] = (genreCounts[g] || 0) + 1;
+        const y = getReleaseYear(t);
+        if (y) years.push(y);
+      });
+
+      const primaryGenre = Object.entries(genreCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+      years.sort((a, b) => a - b);
+      const medianYear = years.length > 0 ? years[Math.floor(years.length / 2)] : null;
+
+      // 1. Pull real music-graph similar artists from Deezer's public API first,
+      //    falling back to our curated micro-scene clusters if Deezer returns nothing.
+      let related = await fetchDeezerRelatedArtists(bandQuery);
+      if (related.length < 4) {
+        const curated = findRelatedArtists(bandQuery);
+        const seen = new Set(related.map((n) => normalizeArtist(n)));
+        curated.forEach((n) => {
+          if (!seen.has(normalizeArtist(n))) {
+            related.push(n);
+            seen.add(normalizeArtist(n));
+          }
+        });
+      }
+
+      if (related.length > 0) {
+        // Keep top closely-related artists (Deezer ranks closest matches first!)
+        const topRelated = related.slice(0, Math.min(related.length, 14));
+        const pickCount = Math.min(topRelated.length, targetLength >= 10 ? 10 : 6);
+        const picked = shuffleArray(topRelated, rng).slice(0, pickCount);
+        const batches = await Promise.all(
+          picked.map(async (artist) => {
+            const rows = await searchItunesSongs(artist, 20, "artistTerm").catch(() => []);
+            return rows.filter((item) => matchesSeedArtist(item.artistName, artist));
+          })
+        );
+        return batches.flat();
+      }
+
+      // 2. Tight era + genre fallback for any unlisted band (+/-6 years around the band's peak)
+      if (!primaryGenre) return [];
+      const queries = medianYear
+        ? [`${primaryGenre} ${medianYear}`, `${primaryGenre} ${medianYear - 2}`, `${primaryGenre} ${medianYear + 2}`, primaryGenre]
+        : [primaryGenre];
+      const batches = await Promise.all(queries.map((q) => searchItunesSongs(q, 45).catch(() => [])));
+      const flat = batches.flat();
+
+      const targetNorm = normalizeArtist(bandQuery);
+      const tightEra = flat.filter((item) => {
+        if (!item || !item.primaryGenreName) return false;
+        if (normalizeArtist(item.artistName) === targetNorm) return false;
+        if (String(item.primaryGenreName).toLowerCase() !== primaryGenre.toLowerCase()) return false;
+        if (medianYear) {
+          const y = getReleaseYear(item);
+          if (y && Math.abs(y - medianYear) > 6) return false;
+        }
+        return true;
+      });
+
+      if (tightEra.length >= 8) return tightEra;
+      return flat.filter((item) => {
+        if (!item || !item.primaryGenreName) return false;
+        if (normalizeArtist(item.artistName) === targetNorm) return false;
+        return String(item.primaryGenreName).toLowerCase() === primaryGenre.toLowerCase();
+      });
+    }
+
+        async function buildDynamicRound(searchTerm, targetLength, seedToken = null, includeSimilar = false) {
       const intent = parseSearchIntent(searchTerm);
       let rawResults = [];
 
@@ -2892,7 +3137,19 @@
         if (!state.playedArtistsByTopic[topicKey]) state.playedArtistsByTopic[topicKey] = new Set();
       }
 
-      if (intent.seedArtists && intent.seedArtists.length > 0) {
+      if (includeSimilar) {
+        // User explicitly checked "...and Similar Bands" — always treat query as a band/artist!
+        const artistRows = await searchItunesSongs(intent.rawTerm, 60, "artistTerm").catch(() => []);
+        const exactArtistTracks = artistRows.filter(
+          (item) => isActualMusicTrack(item) && matchesSeedArtist(item.artistName, intent.rawTerm)
+        );
+        const similarTracks = await fetchSimilarBandTracks(intent.rawTerm, exactArtistTracks, rng, targetLength);
+        rawResults = [...exactArtistTracks, ...similarTracks];
+        // Clear broad genre/decade filters that might accidentally reject a band's related artists
+        intent.allowedGenre = null;
+        intent.yearMin = null;
+        intent.yearMax = null;
+      } else if (intent.seedArtists && intent.seedArtists.length > 0) {
         let pickedArtists;
         if (seedToken) {
           // Deterministic pick so all players in the same room query the exact same artists
@@ -2941,7 +3198,12 @@
           (item) => isActualMusicTrack(item) && matchesSeedArtist(item.artistName, intent.cleanedQuery)
         );
         if (exactArtistTracks.length >= 4) {
-          rawResults = exactArtistTracks;
+          if (includeSimilar) {
+            const similarTracks = await fetchSimilarBandTracks(intent.cleanedQuery, exactArtistTracks, rng, targetLength);
+            rawResults = [...exactArtistTracks, ...similarTracks];
+          } else {
+            rawResults = exactArtistTracks;
+          }
         } else {
           rawResults = await searchItunesSongs(intent.cleanedQuery, searchLimit);
         }
@@ -3017,19 +3279,60 @@
 
       const shuffledFresh = shuffleArray(freshPool, rng);
       const selectedSongs = [];
-      const usedArtists = new Set();
 
-      for (const song of shuffledFresh) {
-        if (selectedSongs.length >= desiredCount) break;
-        if (!usedArtists.has(song.artistKey)) {
-          selectedSongs.push(song);
-          usedArtists.add(song.artistKey);
+      if (includeSimilar) {
+        // Healthy mix: cap the searched band at ~20-25% of the round (min 1 song),
+        // then round-robin across closely related bands so no single band dominates.
+        const searchedNorm = normalizeArtist(intent.cleanedQuery);
+        const searchedSongs = shuffledFresh.filter((s) => normalizeArtist(s.artistKey) === searchedNorm || normalizeArtist(s.artistKey).startsWith(searchedNorm));
+        const relatedSongs = shuffledFresh.filter((s) => !searchedSongs.includes(s));
+
+        const maxSearched = Math.max(1, Math.min(searchedSongs.length, Math.ceil(desiredCount * 0.25)));
+        selectedSongs.push(...searchedSongs.slice(0, maxSearched));
+
+        // Round-robin across related artists (1 song per band per pass)
+        const byArtist = {};
+        relatedSongs.forEach((s) => {
+          if (!byArtist[s.artistKey]) byArtist[s.artistKey] = [];
+          byArtist[s.artistKey].push(s);
+        });
+        const artistKeys = shuffleArray(Object.keys(byArtist), rng);
+        let pass = 0;
+        while (selectedSongs.length < desiredCount && artistKeys.length > 0) {
+          let addedThisPass = false;
+          for (const ak of artistKeys) {
+            if (selectedSongs.length >= desiredCount) break;
+            if (byArtist[ak][pass]) {
+              selectedSongs.push(byArtist[ak][pass]);
+              addedThisPass = true;
+            }
+          }
+          if (!addedThisPass) break;
+          pass += 1;
         }
-      }
-      for (const song of shuffledFresh) {
-        if (selectedSongs.length >= desiredCount) break;
-        if (!selectedSongs.includes(song)) {
-          selectedSongs.push(song);
+
+        // Top up from any remaining songs if needed, then reshuffle final order
+        for (const song of shuffledFresh) {
+          if (selectedSongs.length >= desiredCount) break;
+          if (!selectedSongs.includes(song)) selectedSongs.push(song);
+        }
+        const finalOrder = shuffleArray(selectedSongs, rng);
+        selectedSongs.length = 0;
+        selectedSongs.push(...finalOrder);
+      } else {
+        const usedArtists = new Set();
+        for (const song of shuffledFresh) {
+          if (selectedSongs.length >= desiredCount) break;
+          if (!usedArtists.has(song.artistKey)) {
+            selectedSongs.push(song);
+            usedArtists.add(song.artistKey);
+          }
+        }
+        for (const song of shuffledFresh) {
+          if (selectedSongs.length >= desiredCount) break;
+          if (!selectedSongs.includes(song)) {
+            selectedSongs.push(song);
+          }
         }
       }
 
@@ -3837,7 +4140,8 @@
         generatedQuestions = await buildDynamicRound(
           topic.searchTerm,
           state.roundLength,
-          roomInfo ? roomInfo.roomId : null
+          roomInfo ? roomInfo.roomId : null,
+          Boolean(topic.includeSimilar)
         );
       } catch (err) {
         generatedQuestions = null;
@@ -4483,7 +4787,9 @@
       btn.addEventListener("click", () => {
         state.genre = btn.dataset.genre;
         state.customTopic = "";
+        state.includeSimilarBands = false;
         customTopicInput.value = "";
+        similarBandsCheckbox.checked = false;
         showMenuError("");
         renderMenuSelections();
       });
@@ -4492,6 +4798,11 @@
     customTopicInput.addEventListener("input", () => {
       state.customTopic = customTopicInput.value;
       showMenuError("");
+      renderMenuSelections();
+    });
+
+    similarBandsCheckbox.addEventListener("change", () => {
+      state.includeSimilarBands = similarBandsCheckbox.checked;
       renderMenuSelections();
     });
 
